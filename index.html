@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Levantamento as built</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icone-192.png"><meta name="theme-color" content="#1f4fd0">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1430);--ink:light-dark(#101a38,#eef2ff);--soft:light-dark(#566080,#aab6dc);--line:light-dark(#cdd5ea,#33406b);--blue:light-dark(#1f4fd0,#1b3f9f);--link:light-dark(#1f4fd0,#9db8ff);--hot:light-dark(#b3261e,#ff9d94)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1{font-size:34px;line-height:1.05;margin:0;overflow-wrap:anywhere}h2{font-size:21px;margin:0}p{margin:0}
+.top,.in{padding-inline:max(16px,calc(50vw - 320px))}
+.top{background:var(--blue);color:#fff;padding-block:18px 24px}.in{padding-block:22px 48px}
+button,input,select{font:inherit;color:inherit;min-height:48px;border-radius:8px}
+button{border:1px solid var(--line);background:none;padding:8px 16px;font-weight:600;cursor:pointer}
+button.main{background:var(--blue);border-color:var(--blue);color:#fff;width:100%}button:disabled{opacity:.55}
+.nav{display:flex;justify-content:space-between;gap:12px;margin-bottom:16px}button.back{border:1px solid #ffffff99;color:#fff}button.del{color:var(--hot)}
+label{display:block;font-weight:600;margin-bottom:16px}label small{font-weight:400;color:var(--soft)}
+input,select{display:block;width:100%;margin-top:5px;padding:8px 12px;border:1px solid var(--soft);background:var(--bg)}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}.top :focus-visible{outline-color:#fff}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.err{color:var(--hot);font-weight:600;margin-bottom:12px}.err:empty{display:none}.muted{color:var(--soft)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.row{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:14px 0;font-weight:400}
+.row b{display:block;font-size:19px;overflow-wrap:anywhere}.row strong{font-size:22px;white-space:nowrap}
+.list{margin-bottom:22px}
+.card{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:18px}.card .row{display:block;border:0;padding:0}
+.card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;object-position:bottom;background:var(--line)}
+.card .d{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px}.card>a,.card>p{padding:10px 14px;border-top:1px solid var(--line);display:block;font-variant-numeric:tabular-nums}
+.btn{display:flex;justify-content:center;align-items:center;min-height:48px;padding:8px 16px;border:1px solid var(--line);border-radius:8px;text-decoration:none;font-weight:600}.top .btn{color:#fff;border-color:#ffffff99;margin-top:16px}
+.mapa{height:300px;margin-bottom:12px;border-radius:8px;overflow:hidden;background:var(--line)}#mPredio{border-radius:0;margin:0}.mapa iframe{display:block;width:100%;height:100%;border:0}.mapa p{padding:16px}
+#capImg{display:block;width:100%;max-height:60vh;object-fit:contain;border-radius:8px;margin-bottom:12px}.sum{font-size:46px;font-weight:700;line-height:1.1;margin-top:14px}.top p{overflow-wrap:anywhere}
+</style>
+<section id="v-home">
+  <div class="top"><h1>Edificações</h1><p id="homeNote" style="margin-top:8px">Abrindo seus levantamentos…</p></div>
+  <div class="in"><div class="list" id="predios"></div>
+    <button class="main" id="novoPredio" disabled>Cadastrar edificação</button>
+    <button id="instalar" style="width:100%;margin-top:12px" hidden>Instalar no celular</button>
+    <p class="muted" id="iosDica" style="margin-top:14px" hidden>Para instalar no iPhone: no Safari, toque em Compartilhar e em Adicionar à Tela de Início.</p>
+    <p style="font-weight:600;margin:30px 0 4px">Cópia de segurança</p>
+    <p class="muted" style="margin-bottom:10px">Os dados ficam só neste celular. Salve uma cópia ao fim de cada levantamento.</p>
+    <div class="two"><button id="copiar">Salvar cópia</button><button id="restaurar">Restaurar</button></div>
+    <input type="file" id="copiaArq" accept=".json,application/json" hidden><p id="copiaMsg" role="status" style="margin-top:10px"></p></div>
+</section>
+
+<section id="v-pform" hidden>
+  <div class="top"><div class="nav"><button class="back" data-back>‹ Voltar</button><button class="back" data-home>Painel inicial</button></div><h1 id="pformT">Nova edificação</h1></div>
+  <form class="in" id="pform" novalidate>
+    <label>Nome da edificação<input id="pNome" autocomplete="off" maxlength="80" placeholder="Ex.: Edifício Central"></label>
+    <label>Endereço <small>(opcional)</small><input id="pEnd" autocomplete="off" maxlength="160"></label>
+    <label style="margin-bottom:8px">Onde fica a edificação <small id="capInfo"></small><input id="capCoord" autocomplete="off" placeholder="-3.119027, -60.021731"></label>
+    <button type="button" class="main" id="meuGps" style="margin-bottom:8px">Adicionar minha localização</button>
+    <p id="gpsMsg" role="status" style="margin-bottom:8px"></p>
+    <div class="mapa" id="mForm" hidden></div>
+    <a class="btn" id="eLink" target="_blank" rel="noopener">Abrir no Google Earth</a>
+    <p class="muted" style="margin:8px 0 22px">O botão azul pega o GPS e abre o Google Earth onde você está. Se estiver longe, ache a edificação no Google Earth, copie as coordenadas ou o link e cole no campo acima.</p>
+    <p style="font-weight:600">Foto inicial do levantamento</p>
+    <p class="muted" style="margin-bottom:10px">Aparece no card da edificação, com data, hora e coordenadas.</p>
+    <img id="capImg" alt="Foto inicial da edificação" hidden>
+    <div class="two" style="margin-bottom:16px"><button type="button" id="capTirar">Tirar foto</button><button type="button" id="capBtn">Escolher foto</button></div>
+    <input type="file" id="capFile" accept="image/*" hidden>
+    <p class="err" id="pErr" role="alert"></p>
+    <button class="main" id="pSave">Salvar edificação</button>
+    <button type="button" data-back style="width:100%;margin-top:12px">Cancelar</button>
+    <button type="button" class="del" id="pDel" style="width:100%;margin-top:12px">Excluir edificação</button>
+  </form>
+</section>
+
+<section id="v-predio" hidden>
+  <div class="top"><div class="nav"><button class="back" data-home>‹ Painel inicial</button></div><h1 id="prNome"></h1><p id="prEnd"></p>
+    <p class="sum" id="prArea"></p><p id="prQtd"></p><a class="btn" id="prEarth" target="_blank" rel="noopener">Abrir no Google Earth</a><p id="prSem" style="margin-top:12px">Sem localização. Informe em Editar edificação.</p></div>
+  <div class="mapa" id="mPredio" hidden></div>
+  <div class="tabs" role="tablist"><button role="tab" id="tAmb" data-tab="amb">Ambientes</button><button role="tab" id="tFoto" data-tab="foto">Fotos</button></div>
+  <div class="in" id="pAmb"><div class="list" id="ambientes"></div>
+    <button class="main" id="novoAmb">Adicionar ambiente</button>
+    <button id="editPredio" style="width:100%;margin-top:12px">Editar edificação</button></div>
+  <div class="in" id="pFoto" hidden>
+    <p style="margin-bottom:16px">Para fotografar, abra o ambiente e toque em Tirar foto. Aqui você importa fotos que já estão no celular.</p>
+    <label>Ambiente das fotos<select id="impAmb"></select></label>
+    <button class="main" id="importar">Importar fotos</button>
+    <input type="file" id="arquivos" accept="image/*" multiple hidden>
+    <p id="impMsg" role="status" style="margin-top:12px"></p>
+    <p class="err" id="iErr" role="alert" style="margin-top:12px"></p>
+    <div id="fotos"></div></div>
+</section>
+
+<style>
+.tabs{display:grid;grid-template-columns:1fr 1fr;padding-inline:max(16px,calc(50vw - 320px));border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-bottom:4px solid transparent;border-radius:0;color:var(--soft)}.tabs [aria-selected=true]{color:var(--link);border-color:var(--link)}
+#fotos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px;margin-top:20px}
+#fotos button{display:block;width:100%;padding:0;border:0;text-align:left;font-weight:400}#fotos img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;background:var(--line)}
+#fotos b{display:block;margin-top:6px;overflow-wrap:anywhere}#fotos small{display:block;font-size:14px;color:var(--soft);overflow-wrap:anywhere}#fotos .sem{color:var(--hot)}
+a{color:var(--link);display:inline-flex;align-items:center;min-height:44px;font-weight:600}
+#fImg{display:block;max-width:100%;max-height:70vh;margin:0 auto 18px;border-radius:8px}
+</style>
+<section id="v-fform" hidden>
+  <div class="top"><div class="nav"><button class="back" data-back>‹ Fotos</button><button class="back" data-home>Painel inicial</button></div><h1>Foto</h1><p id="fData"></p></div>
+  <form class="in" id="fform" novalidate>
+    <img id="fImg" alt="Foto do levantamento">
+    <label>Localização <small id="fOrig"></small><input id="fCoord" autocomplete="off" placeholder="-3.119027, -60.021731"></label>
+    <a id="fMapa" target="_blank" rel="noopener">Abrir no Google Maps</a>
+    <label style="margin-top:8px">Ambiente<select id="fAmb"></select></label>
+    <label>Observação <small>(opcional)</small><input id="fNota" autocomplete="off" maxlength="300"></label>
+    <p class="err" id="fErr" role="alert"></p>
+    <button class="main" id="fSave">Salvar foto</button>
+    <button type="button" data-back style="width:100%;margin-top:12px">Cancelar</button>
+    <button type="button" class="del" id="fDel" style="width:100%;margin-top:12px">Excluir foto</button>
+  </form>
+</section>
+
+<style>
+#plan{display:block;width:100%;max-width:420px;margin:4px auto 0}#plan text{font:600 15px Barlow,sans-serif;fill:#fff;text-anchor:middle}#plan .a{font-size:27px;font-weight:700}
+#afotos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}#afotos:empty{display:none}
+#afotos img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;object-position:bottom;border-radius:8px;background:var(--line)}#afotos small{display:block;font-size:14px;color:var(--soft)}#afotos button{width:100%;margin-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:-6px 0 18px}.chips button{min-height:44px;padding:4px 13px;font-weight:500}
+</style>
+<section id="v-aform" hidden>
+  <div class="top"><div class="nav"><button class="back" data-back>‹ Voltar</button><button class="back" data-home>Painel inicial</button></div><h1 id="aformT">Novo ambiente</h1>
+    <svg id="plan" viewBox="0 0 340 210" role="img" aria-label="Croqui do ambiente"></svg></div>
+  <form class="in" id="aform" novalidate>
+    <label>Ambiente<input id="aNome" autocomplete="off" maxlength="60" placeholder="Ex.: Cozinha"></label>
+    <div class="chips" id="chips"></div>
+    <div class="two">
+      <label>Medida 1 <small>(m)</small><input id="m1" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+      <label>Medida 2 <small>(m)</small><input id="m2" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+    </div>
+    <label>Pé-direito <small>(m, pode preencher depois)</small><input id="pd" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
+    <p class="muted" id="warn" style="margin-bottom:12px"></p>
+    <p style="font-weight:600;margin-bottom:8px">Fotos do ambiente</p>
+    <div id="afotos"></div>
+    <div class="two" style="margin-bottom:8px"><button type="button" id="aTirar">Tirar foto</button><button type="button" id="aGal">Escolher foto</button></div>
+    <input type="file" id="aArq" accept="image/*" multiple hidden>
+    <p class="muted" id="aDica" style="margin-bottom:18px"></p>
+    <p class="err" id="aErr" role="alert"></p>
+    <button class="main" id="aSave">Salvar ambiente</button>
+    <button type="button" data-back style="width:100%;margin-top:12px">Cancelar</button>
+    <button type="button" class="del" id="aDel" style="width:100%;margin-top:12px">Excluir ambiente</button>
+  </form>
+</section>
+
+<script src="dados.js"></script>
+<style>
+#cam{position:fixed;inset:0;z-index:9;background:#000;color:#fff;display:flex;flex-direction:column}
+#cam video{flex:1;min-height:0;width:100%;object-fit:contain}#cam p{padding:10px 16px;font-size:15px;white-space:pre-line}
+#cam div{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;padding:8px 16px 24px}#cam button{border-color:#ffffff99;color:#fff}
+#cam #camTira{width:76px;height:76px;border-radius:50%;background:#fff;border:6px solid #8a93ad;padding:0}
+</style>
+<div id="cam" role="dialog" aria-label="Câmera" hidden><video id="camV" autoplay playsinline muted></video><p id="camT"></p>
+  <div><button type="button" id="camX">Concluir</button><button type="button" id="camTira" aria-label="Tirar foto"></button><span id="camN" role="status"></span></div></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const f=n=>Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const show=n=>n?String(n).replace('.',','):'';
+// aceita 3,45 e 3.45; vazio = null; inválido = NaN
+const num=s=>{s=s.trim();if(!s)return null;return /^\d+([.,]\d+)?$/.test(s)?Number(s.replace(',','.')):NaN};
+const FORM=['pNome','pEnd','aNome','m1','m2','pd','capCoord'];
+let db=null,assets=null,fotos=[],predios=[],ambs=[],gotP=false,gotA=false,busy=false;
+let st={v:'home',p:null,a:null,f:null,tab:'amb',edit:false};
+
+const area=a=>a.m1*a.m2;
+const da=id=>ambs.filter(a=>a.predio===id).sort((x,y)=>x.criado-y.criado);
+const soma=l=>l.reduce((s,a)=>s+area(a),0);
+const df=id=>fotos.filter(x=>x.predio===id).sort((x,y)=>y.criado-x.criado);
+const temGps=x=>Number.isFinite(x.lat)&&Number.isFinite(x.lng);
+const co=x=>x.lat.toFixed(6)+', '+x.lng.toFixed(6);
+const mapa=x=>'https://www.google.com/maps?q='+x.lat.toFixed(6)+','+x.lng.toFixed(6);
+const terra=q=>'https://earth.google.com/web/'+(q?'search/'+encodeURIComponent(q).replace(/%2C(%20)?/g,','):'');
+// Local da edificação; cadastros antigos usam as coordenadas da foto inicial.
+const lugar=p=>{const l=p?.loc!==undefined?p.loc:p?.capa;return l&&temGps(l)?l:null};
+const opts=(el,v)=>{el.innerHTML='<option value="">Sem ambiente (área geral)</option>'+da(st.p).map(a=>`<option value="${esc(a.id)}">${esc(a.nome)}</option>`).join('');el.value=v||'';if(el.selectedIndex<0)el.value=''};
+const rot=x=>x.origem==='edificacao'?' (local da edificação)':x.precisao?` (±${Math.round(x.precisao)} m)`:'';
+const qtd=n=>n===1?'1 ambiente':n+' ambientes';
+
+function lists(){
+  if(gotP&&gotA){
+    $('homeNote').textContent=predios.length?'Toque em uma edificação para continuar.':'Cadastre a primeira para começar a medir.';
+    $('predios').innerHTML=[...predios].sort((a,b)=>b.criado-a.criado).map(p=>{const l=da(p.id);
+      const c=p.capa,g=lugar(p);
+      return `<div class="card"><button class="row" data-p="${esc(p.id)}">${c?`<img src="${blobUrl(c.asset)}" alt="">`:''}<span class="d"><span><b>${esc(p.nome)}</b><span class="muted">${qtd(l.length)}${c?.tirada?'<br>Foto de '+esc(c.tirada):''}</span></span><strong>${f(soma(l))} m²</strong></span></button>${g?`<a href="${mapa(g)}" target="_blank" rel="noopener">${co(g)}</a><a href="${terra(co(g))}" target="_blank" rel="noopener">Abrir no Google Earth</a>`:'<p class="muted">Sem localização. Abra e toque em Editar edificação.</p>'}</div>`}).join('');
+  }
+  const p=predios.find(x=>x.id===st.p);
+  if(p){const l=da(p.id);
+    $('prNome').textContent=p.nome;$('prEnd').textContent=p.end||'';const g=lugar(p);$('prEarth').hidden=!g;$('prSem').hidden=!!g;quadro('mPredio',st.v==='predio'?g:null);if(g)$('prEarth').href=terra(co(g));
+    $('prArea').textContent=f(soma(l))+' m²';$('prQtd').textContent='Área total em '+qtd(l.length);
+    $('ambientes').innerHTML=l.map(a=>{const xs=df(p.id).filter(x=>x.amb===a.id),x=xs[0];
+      return `<div class="card"><button class="row" data-a="${esc(a.id)}">${x?`<img src="${blobUrl(x.asset)}" alt="">`:''}<span class="d"><span><b>${esc(a.nome)}</b><span class="muted">${f(a.m1)} × ${f(a.m2)} m<br>${a.pd?'Pé-direito '+f(a.pd)+' m':'Sem pé-direito'}<br>${xs.length?xs.length+(xs.length>1?' fotos':' foto'):'Sem foto'}</span></span><strong>${f(area(a))} m²</strong></span></button>${x?(temGps(x)?`<a href="${mapa(x)}" target="_blank" rel="noopener">${co(x)}${rot(x)}</a>`:'<p class="muted">Foto sem coordenadas</p>'):''}</div>`}).join('')||'<p class="muted">Nenhum ambiente ainda. Comece pelo primeiro que for medir.</p>';
+    const fs=df(p.id);$('tFoto').textContent=fs.length?`Fotos (${fs.length})`:'Fotos';
+    if(document.activeElement!==$('impAmb'))opts($('impAmb'),$('impAmb').value);
+    $('fotos').innerHTML=fs.map(x=>`<div><button data-f="${esc(x.id)}"><img loading="lazy" src="${blobUrl(x.asset)}" alt="Abrir foto"><b>${esc(ambs.find(a=>a.id===x.amb)?.nome||'Área geral')}</b>${x.nota?`<small>${esc(x.nota)}</small>`:''}<small>${esc(x.tirada||'')}</small>${temGps(x)?'':'<small class="sem">Sem localização. Toque para informar.</small>'}</button>${temGps(x)?`<a href="${mapa(x)}" target="_blank" rel="noopener">Ver no mapa</a>`:''}</div>`).join('');
+  }
+}
+function go(s){
+  st={...st,...s};
+  for(const v of['home','pform','predio','aform','fform'])$('v-'+v).hidden=v!==st.v;
+  $('pErr').textContent=$('aErr').textContent=$('fErr').textContent=$('iErr').textContent='';$('fDel').textContent='Excluir foto';delete $('fDel').dataset.ok;
+  for(const[t,b,q]of[['amb','tAmb','pAmb'],['foto','tFoto','pFoto']]){$(b).setAttribute('aria-selected',st.tab===t);$(q).hidden=st.tab!==t}
+  $('pDel').textContent='Excluir edificação';$('aDel').textContent='Excluir ambiente';delete $('pDel').dataset.ok;delete $('aDel').dataset.ok;
+  $('pDel').hidden=$('aDel').hidden=!st.edit;
+  $('pformT').textContent=st.edit?'Editar edificação':'Nova edificação';
+  $('aformT').textContent=st.edit?'Editar ambiente':'Novo ambiente';
+  lists();plan();elo();if(st.v==='aform')tiras();keep();scrollTo(0,0);
+}
+function plan(){
+  const a=num($('m1').value),b=num($('m2').value),ok=a>0&&b>0;
+  const r=ok?Math.max(.22,Math.min(4.5,a/b)):1.5;
+  let w=230,h=w/r;if(h>140){h=140;w=h*r}
+  const x=(340-w)/2+12,y=34+(140-h)/2,cx=x+w/2,cy=y+h/2;
+  const out=w<130;
+  $('plan').innerHTML=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#ffffff22" stroke="#fff" stroke-width="5"/>
+  <path d="M${x} ${y-12}H${x+w}M${x} ${y-17}v10M${x+w} ${y-17}v10M${x-14} ${y}V${y+h}M${x-19} ${y}h10M${x-19} ${y+h}h10" stroke="#fff" stroke-width="1.5"/>
+  <text x="${cx}" y="${y-19}">${a>0?f(a)+' m':'Medida 1'}</text>
+  <text transform="translate(${x-23} ${cy}) rotate(-90)">${b>0?f(b)+' m':'Medida 2'}</text>
+  <text class="a" ${out?`style="text-anchor:start" x="${x+w+12}"`:`x="${cx}"`} y="${h<45?y+h+30:cy+9}">${ok?f(a*b)+' m²':'Área'}</text>`;
+  const big=[a,b].some(n=>n>50)||num($('pd').value)>10;
+  $('warn').textContent=big?'Medida grande. Confira se está em metros, não em centímetros.':'';
+}
+// Liberar a câmera recarrega a página: guarda o que estava digitado nesta aba.
+const foto=()=>({st,loc,vals:FORM.map(i=>$(i).value)});
+const keep=()=>{window.claude?.hot?.snapshot?.(foto);try{sessionStorage.setItem('asbuilt',JSON.stringify({...foto(),t:Date.now()}))}catch(e){}};
+
+// Grava com limite de espera: sem sinal, avisa e mantém o que foi digitado.
+async function run(err,btn,fn,ms=12000){
+  if(busy)return false;
+  if(!db||!gotP||!gotA){$(err).textContent='O armazenamento ainda está abrindo. Seus dados continuam na tela.';return false}
+  busy=true;btn.disabled=true;$(err).textContent='';let t;
+  try{await Promise.race([fn(),new Promise((_,n)=>t=setTimeout(()=>n(new Error('tempo')),ms))]);return true}
+  catch(e){$(err).textContent='Não foi possível confirmar a gravação. Veja se há espaço no celular e toque de novo.';return false}
+  finally{clearTimeout(t);busy=false;btn.disabled=false}
+}
+const put=(l,o)=>[...l.filter(x=>x.id!==o.id),o];
+const strip=({id,...o})=>o;
+
+let cap=null,capUrl='',loc=null;
+const info=c=>!c?'(latitude, longitude)':c.origem==='gps'?'(GPS do celular'+(c.precisao?', ±'+Math.round(c.precisao)+' m':'')+')':c.origem==='foto'?'(lidas da foto)':c.origem==='manual'?'(informadas por você)':'(latitude, longitude)';
+// Mapa de satélite do Google dentro do app. Sem internet, mostra só o aviso.
+function quadro(id,l){
+  const e=$(id),on=navigator.onLine,u=l?(on?'':'x')+co(l):'';if(e.dataset.u===u)return;e.dataset.u=u;e.hidden=!l;e.textContent='';if(!l)return;
+  if(!on){const p=document.createElement('p');p.textContent='Sem internet para mostrar o mapa. O ponto é '+co(l)+'.';e.append(p);return}
+  const f=document.createElement('iframe');f.title='Mapa da edificação';f.allowFullscreen=true;f.src=`https://www.google.com/maps?q=${l.lat.toFixed(6)},${l.lng.toFixed(6)}&t=k&z=18&hl=pt-BR&output=embed`;e.append(f);
+}
+let tq=0;
+const elo=()=>{const t=$('capCoord').value.trim(),c=coord(t);clearTimeout(tq);tq=setTimeout(()=>quadro('mForm',st.v==='pform'?coord($('capCoord').value.trim()):null),500);$('eLink').href=terra(c?co(c):$('pEnd').value.trim())};
+function poe(l){loc=l&&temGps(l)?{lat:l.lat,lng:l.lng,origem:l.origem||'',precisao:l.precisao??null}:null;$('capCoord').value=loc?co(loc):'';$('capInfo').textContent=info(loc);elo()}
+function capa(c){
+  cap=c;if(capUrl){URL.revokeObjectURL(capUrl);capUrl=''}
+  if(c?.blob)capUrl=URL.createObjectURL(c.blob);
+  $('capImg').hidden=!c;if(c)$('capImg').src=capUrl||blobUrl(c.asset);else $('capImg').removeAttribute('src');
+  $('capBtn').textContent=c?'Trocar foto':'Escolher foto';
+  if(c?.blob&&temGps(c)&&!$('capCoord').value.trim())poe(c);
+}
+// Aceita decimal, graus/minutos/segundos (como o Google Earth mostra) e o link do Google Earth.
+const coord=s=>{
+  const u=/@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(s);if(u)s=u[1]+', '+u[2];
+  const g=[...s.matchAll(/(\d+(?:[.,]\d+)?)\s*°\s*(?:(\d+(?:[.,]\d+)?)\s*['’′]\s*)?(?:(\d+(?:[.,]\d+)?)\s*(?:["”″]|'')\s*)?([NSLEWO])/gi)];
+  if(g.length===2){const v=g.map(x=>{const n=k=>Number((x[k]||'0').replace(',','.'));return (n(1)+n(2)/60+n(3)/3600)*(/[SWO]/i.test(x[4])?-1:1)});s=v[0].toFixed(6)+', '+v[1].toFixed(6)}
+  const m=/^(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)$/.exec(s);return m&&Math.abs(m[1])<=90&&Math.abs(m[2])<=180?{lat:+m[1],lng:+m[2]}:null};
+$('capBtn').onclick=()=>{if(!assets){$('pErr').textContent='O armazenamento de fotos não está disponível. Recarregue o aplicativo.';return}$('capFile').click()};
+$('capFile').onchange=async()=>{
+  const file=$('capFile').files[0];$('capFile').value='';if(!file||busy)return;
+  busy=true;$('pSave').disabled=$('capBtn').disabled=true;$('pErr').textContent='';$('capBtn').textContent='Abrindo foto…';
+  try{const g=exif(await file.arrayBuffer()),blob=await reduz(file);
+    capa({blob,lat:g.lat??null,lng:g.lng??null,tirada:g.tirada||'',origem:g.lat!=null?'foto':''})}
+  catch(e){$('pErr').textContent='Não consegui abrir essa foto. Tente em JPG.';$('capBtn').textContent=cap?'Trocar foto':'Escolher foto'}
+  finally{busy=false;$('pSave').disabled=$('capBtn').disabled=false}
+};
+let pre=null;
+const GPS={enableHighAccuracy:true,timeout:20000,maximumAge:0};
+const ponto=p=>({lat:p.coords.latitude,lng:p.coords.longitude,origem:'gps',precisao:p.coords.accuracy});
+// Se o GPS já foi permitido, busca o ponto ao abrir o cadastro, para o Google Earth abrir na hora do toque.
+const adianta=async()=>{pre=null;try{if((await navigator.permissions.query({name:'geolocation'})).state==='granted')navigator.geolocation.getCurrentPosition(p=>pre={l:ponto(p),t:Date.now()},()=>{},GPS)}catch(e){}};
+function achou(l){
+  if(st.v!=='pform')return;poe(l);keep();$('pErr').textContent='';
+  const w=window.open(terra(co(l)),'_blank');if(w)try{w.opener=null}catch(e){}
+  $('gpsMsg').textContent=(w?'Local encontrado':'Local encontrado. Toque em Abrir no Google Earth para ver')+` (±${Math.round(l.precisao)} m). Confira o mapa e toque em Salvar edificação.`;
+}
+$('meuGps').onclick=()=>{
+  if(!navigator.geolocation){$('gpsMsg').textContent='Sem GPS neste aparelho.';return}
+  if(pre&&Date.now()-pre.t<30000)return achou(pre.l);
+  const b=$('meuGps');b.disabled=true;$('gpsMsg').textContent='Buscando sua localização…';
+  navigator.geolocation.getCurrentPosition(p=>{b.disabled=false;achou(ponto(p))},
+    e=>{b.disabled=false;$('gpsMsg').textContent=e.code===1?'Permita a localização para este site nas configurações do navegador.':'GPS sem sinal. Tente ao ar livre.'},GPS)};
+for(const e of['online','offline'])addEventListener(e,()=>{elo();lists()});
+$('novoPredio').onclick=()=>{$('gpsMsg').textContent='';adianta();poe(null);capa(null);$('pNome').value=$('pEnd').value='';elo();go({v:'pform',p:crypto.randomUUID(),edit:false})};
+$('editPredio').onclick=()=>{$('gpsMsg').textContent='';adianta();const p=predios.find(x=>x.id===st.p);$('pNome').value=p.nome;$('pEnd').value=p.end||'';poe(lugar(p));capa(p.capa?{...p.capa}:null);go({v:'pform',edit:true})};
+$('predios').onclick=e=>{const b=e.target.closest('[data-p]');if(b){$('impMsg').textContent='';go({v:'predio',p:b.dataset.p,tab:'amb'})}};
+$('pform').onsubmit=async e=>{e.preventDefault();
+  const nome=$('pNome').value.trim();if(!nome){$('pErr').textContent='Informe o nome da edificação.';$('pNome').focus();return}
+  const old=predios.find(x=>x.id===st.p),o={id:st.p,nome,end:$('pEnd').value.trim(),criado:old?.criado||Date.now()};
+  const t=$('capCoord').value.trim();
+  if(!t)loc=null;
+  else if(!loc||t!==co(loc)){const c=coord(t);if(!c){$('pErr').textContent='Use latitude e longitude com ponto, por exemplo -3.119027, -60.021731.';$('capCoord').focus();return}loc={...c,origem:'manual',precisao:null}}
+  o.loc=loc;
+  const c=cap;
+  if(await run('pErr',$('pSave'),async()=>{
+    if(c){if(c.blob){c.asset=(await assets.upload(c.carimbar?await carimba(c,nome,'Foto inicial'):c.blob)).id;delete c.blob}
+      o.capa={asset:c.asset,lat:c.lat,lng:c.lng,tirada:c.tirada,origem:c.origem,precisao:c.precisao??null}}
+    await db.doc('predios/'+o.id).set(strip(o));
+  },60000)){
+    if(old?.capa&&old.capa.asset!==o.capa?.asset)assets?.delete(old.capa.asset).catch(()=>{});
+    predios=put(predios,o);go({v:'predio',edit:false})}
+};
+const sure=(b,t)=>{if(b.dataset.ok)return true;b.dataset.ok=1;b.textContent=t;return false};
+$('pDel').onclick=async()=>{const l=da(st.p),fs=df(st.p);
+  if(!sure($('pDel'),`Toque de novo para excluir com ${qtd(l.length)} e ${fs.length} foto(s)`))return;
+  if(await run('pErr',$('pDel'),async()=>{for(const x of fs)await tira(x);for(const a of l)await db.doc('ambientes/'+a.id).delete();const c=predios.find(p=>p.id===st.p)?.capa;await db.doc('predios/'+st.p).delete();if(c)try{await assets?.delete(c.asset)}catch(e){}},60000)){
+    fotos=fotos.filter(x=>x.predio!==st.p);ambs=ambs.filter(a=>a.predio!==st.p);predios=predios.filter(p=>p.id!==st.p);go({v:'home',p:null,edit:false})}
+};
+// Fotos do ambiente: ficam pendentes na tela e são gravadas junto com ele.
+let pend=[];
+const limpa=()=>{pend.forEach(x=>URL.revokeObjectURL(x.url));pend=[]};
+const local=()=>lugar(predios.find(p=>p.id===st.p));
+function tiras(){
+  const cap=x=>temGps(x)?co(x)+rot(x):'Sem coordenadas';
+  $('afotos').innerHTML=fotos.filter(x=>x.amb===st.a&&x.predio===st.p).sort((a,b)=>a.criado-b.criado).map(x=>`<div><img src="${blobUrl(x.asset)}" alt="Foto salva"><small>${cap(x)}</small></div>`).join('')
+    +pend.map(x=>`<div><img src="${x.url}" alt="Foto nova"><small>${cap(x)}</small><button type="button" data-rm="${x.id}">Remover</button></div>`).join('');
+  $('aDica').textContent=pend.length?'Toque em Salvar ambiente para gravar as fotos.':'Tirar foto abre a câmera e carimba data, hora, ambiente e coordenadas do GPS.';
+}
+const agora=()=>new Date().toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).replace(',','');
+async function junta(files,camera){
+  if(!files.length||busy)return;busy=true;$('aSave').disabled=true;$('aErr').textContent='';$('aDica').textContent='Abrindo foto…';let ruim=0;
+  for(const file of files)try{
+    const g=exif(await file.arrayBuffer()),blob=await reduz(file),l=g.lat==null&&camera?(gps||local()):null;
+    pend.push({id:crypto.randomUUID(),blob,url:URL.createObjectURL(blob),carimbar:camera,tirada:g.tirada||(camera?agora():''),lat:g.lat??l?.lat??null,lng:g.lng??l?.lng??null,origem:g.lat!=null?'foto':l?(l===gps?'gps':'edificacao'):'',precisao:l&&l===gps?gps.precisao:null});
+  }catch(e){ruim++}
+  busy=false;$('aSave').disabled=false;tiras();if(ruim)$('aErr').textContent='Não consegui abrir '+ruim+' foto(s). Tente em JPG.';
+}
+async function carimba(x,edif,amb){
+  const b=await createImageBitmap(x.blob),c=document.createElement('canvas'),k=c.getContext('2d');c.width=b.width;c.height=b.height;k.drawImage(b,0,0);b.close();
+  const L=[edif+' · '+amb,x.tirada,temGps(x)?co(x)+rot(x):'Sem coordenadas'];
+  const z=Math.round(Math.min(c.width/24,c.height/18)),h=z*(L.length*1.35+.9);
+  k.fillStyle='rgba(0,0,0,.62)';k.fillRect(0,c.height-h,c.width,h);k.fillStyle='#fff';k.textBaseline='top';
+  L.forEach((t,i)=>{k.font=(i?'500 ':'700 ')+z+'px Barlow,sans-serif';k.fillText(t,z*.7,c.height-h+z*(.55+i*1.35),c.width-z*1.4)});
+  return new Promise((ok,no)=>c.toBlob(y=>y?ok(y):no(new Error('imagem')),'image/jpeg',.88));
+}
+for(const[b,i,cam]of[['aGal','aArq',false]]){
+  $(b).onclick=()=>{if(!assets){$('aErr').textContent='O armazenamento de fotos não está disponível. Recarregue o aplicativo.';return}$(i).click()};
+  $(i).onchange=()=>{const fs=[...$(i).files];$(i).value='';junta(fs,cam)};
+}
+// Câmera dentro do app: cada disparo entra direto nas fotos do ambiente.
+let stream=null,tiros=0,gps=null,vigia=null,alvo='amb',erroGps='';
+const legenda=()=>{const l=gps||local(),n=alvo==='capa'?$('pNome').value.trim()||'Foto inicial':[predios.find(p=>p.id===st.p)?.nome,$('aNome').value.trim()||'Ambiente'].filter(Boolean).join(' · ');
+  $('camT').textContent=n+'\n'+(gps?co(gps)+` (±${Math.round(gps.precisao)} m)`:erroGps?erroGps+(l?' Usando o local da edificação.':''):'Buscando GPS…')};
+const ligaGps=()=>{gps=null;erroGps='';if(!navigator.geolocation){erroGps='Sem GPS neste aparelho.';return}
+  vigia=navigator.geolocation.watchPosition(p=>{gps={lat:p.coords.latitude,lng:p.coords.longitude,precisao:p.coords.accuracy};legenda()},e=>{if(!gps){erroGps=e.code===1?'Localização não permitida.':'GPS sem sinal.';legenda()}},{enableHighAccuracy:true,maximumAge:5000,timeout:20000})};
+const fecha=()=>{if(vigia!==null)navigator.geolocation.clearWatch(vigia);vigia=null;stream?.getTracks().forEach(t=>t.stop());stream=null;$('camV').srcObject=null;$('cam').hidden=true};
+const abre=async(q,btn,err)=>{
+  alvo=q;
+  if(busy||stream)return;
+  if(!assets){$(err).textContent='O armazenamento de fotos não está disponível. Recarregue o aplicativo.';return}
+  $(err).textContent='';keep();$(btn).disabled=true;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}}});
+tiros=0;$('camN').textContent='';ligaGps();legenda();
+    $('camV').srcObject=stream;$('cam').hidden=false;await $('camV').play();
+  }catch(e){fecha();
+    $(err).textContent=e.name==='NotFoundError'?'Não encontrei uma câmera neste aparelho.':'A câmera não foi liberada. Permita a câmera nas configurações do navegador para este site.';
+  }finally{$(btn).disabled=false}
+};
+$('aTirar').onclick=()=>abre('amb','aTirar','aErr');
+$('capTirar').onclick=()=>abre('capa','capTirar','pErr');
+$('camTira').onclick=async()=>{
+  const v=$('camV');if(!stream||busy||!v.videoWidth)return;
+  const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+  $('camTira').disabled=true;
+  const n=pend.length;const b=await new Promise(k=>c.toBlob(k,'image/jpeg',.92));
+  if(alvo==='capa'){const g=gps;$('camTira').disabled=false;if(b)capa({blob:b,carimbar:true,lat:g?.lat??null,lng:g?.lng??null,precisao:g?.precisao??null,tirada:agora(),origem:g?'gps':''});fecha();return}
+  if(b)await junta([b],true);
+  if(pend.length>n)tiros++;$('camN').textContent=tiros===1?'1 foto':tiros+' fotos';$('camTira').disabled=false;
+};
+$('camX').onclick=()=>{fecha();if(alvo==='capa')return;$('afotos').scrollIntoView({block:'center'})};
+$('afotos').onclick=e=>{const b=e.target.closest('[data-rm]');if(!b||busy)return;const x=pend.find(y=>y.id===b.dataset.rm);URL.revokeObjectURL(x.url);pend=pend.filter(y=>y!==x);tiras()};
+let saindo=0;
+const pode=()=>{if(busy)return false;if(st.v!=='aform'||!pend.length||Date.now()-saindo<6000)return true;saindo=Date.now();$('aErr').textContent='Há fotos não salvas. Toque de novo para sair sem salvar.';$('aErr').scrollIntoView({block:'center'});return false};
+const fill=a=>{limpa();saindo=0;$('aNome').value=a.nome||'';$('m1').value=show(a.m1);$('m2').value=show(a.m2);$('pd').value=show(a.pd)};
+$('novoAmb').onclick=()=>{fill({});go({v:'aform',a:crypto.randomUUID(),edit:false})};
+$('ambientes').onclick=e=>{const b=e.target.closest('[data-a]');if(b){fill(ambs.find(a=>a.id===b.dataset.a));go({v:'aform',a:b.dataset.a,edit:true})}};
+$('chips').innerHTML=['Cozinha','Sala','Quarto','Banheiro','Corredor','Garagem'].map(c=>`<button type="button">${c}</button>`).join('');
+$('chips').onclick=e=>{if(e.target.tagName==='BUTTON'){$('aNome').value=e.target.textContent;$('m1').focus();keep()}};
+$('aform').onsubmit=async e=>{e.preventDefault();
+  const nome=$('aNome').value.trim(),m1=num($('m1').value),m2=num($('m2').value),pd=num($('pd').value);
+  const bad=(i,t)=>{$('aErr').textContent=t;$(i).focus()};
+  if(!nome)return bad('aNome','Informe o nome do ambiente.');
+  if(!(m1>0))return bad('m1','Informe a medida 1 em metros, por exemplo 3,45.');
+  if(!(m2>0))return bad('m2','Informe a medida 2 em metros, por exemplo 2,80.');
+  if(pd!==null&&!(pd>0))return bad('pd','Confira o pé-direito, por exemplo 2,70.');
+  const old=ambs.find(x=>x.id===st.a),o={id:st.a,predio:st.p,nome,m1,m2,pd,criado:old?.criado||Date.now()};
+  if(await run('aErr',$('aSave'),async()=>{
+    await db.doc('ambientes/'+o.id).set(strip(o));ambs=put(ambs,o);
+    const edif=predios.find(p=>p.id===st.p)?.nome||'';
+    for(const x of [...pend]){
+      if(!x.asset)x.asset=(await assets.upload(x.carimbar?await carimba(x,edif,nome):x.blob)).id;
+      const q={id:x.id,predio:o.predio,amb:o.id,asset:x.asset,nota:'',tirada:x.tirada,lat:x.lat,lng:x.lng,origem:x.origem,precisao:x.precisao??null,criado:Date.now()};
+      await db.doc('fotos/'+q.id).set(strip(q));fotos=put(fotos,q);URL.revokeObjectURL(x.url);pend=pend.filter(y=>y!==x);
+    }
+  },90000)){go({v:'predio',edit:false})}
+};
+$('aDel').onclick=async()=>{if(!sure($('aDel'),'Toque de novo para excluir'))return;
+  if(await run('aErr',$('aDel'),()=>db.doc('ambientes/'+st.a).delete())){ambs=ambs.filter(a=>a.id!==st.a);go({v:'predio',edit:false})}
+};
+
+// Fotos: lê GPS e data gravados no arquivo original (EXIF), antes de reduzir a imagem.
+function exif(buf){
+  const u=new Uint8Array(buf),d=new DataView(buf),out={};
+  for(let i=0;i<u.length-14;i++){
+    if(u[i]!==69||u[i+1]!==120||u[i+2]!==105||u[i+3]!==102||u[i+4]||u[i+5])continue;
+    const t=i+6,le=u[t]===73;if(!le&&u[t]!==77)continue;
+    try{
+      if(d.getUint16(t+2,le)!==42)continue;
+      const dir=o=>{const m={},n=d.getUint16(t+o,le);for(let k=0;k<n;k++){const e=t+o+2+k*12;m[d.getUint16(e,le)]=e}return m};
+      const u32=e=>d.getUint32(e+8,le),txt=(e,n)=>String.fromCharCode(...u.subarray(t+u32(e),t+u32(e)+n));
+      const graus=e=>{let v=0;for(let k=0;k<3;k++){const q=t+u32(e)+k*8,b=d.getUint32(q+4,le);v+=(b?d.getUint32(q,le)/b:k?0:NaN)/60**k}return v};
+      const a=dir(d.getUint32(t+4,le));
+      if(a[0x8769]){const x=dir(u32(a[0x8769]));if(x[0x9003]){const m=/^(\d{4}):(\d\d):(\d\d) (\d\d:\d\d)/.exec(txt(x[0x9003],19));if(m)out.tirada=`${m[3]}/${m[2]}/${m[1]} ${m[4]}`}}
+      if(a[0x8825]){const g=dir(u32(a[0x8825]));if(g[2]&&g[4]){
+        const la=graus(g[2])*(g[1]&&u[g[1]+8]===83?-1:1),lo=graus(g[4])*(g[3]&&u[g[3]+8]===87?-1:1);
+        if(Number.isFinite(la)&&Number.isFinite(lo)&&(la||lo)&&Math.abs(la)<=90&&Math.abs(lo)<=180){out.lat=la;out.lng=lo}}}
+      return out;
+    }catch(e){return out}
+  }
+  return out;
+}
+async function reduz(file){
+  const b=await createImageBitmap(file),k=Math.min(1,2000/Math.max(b.width,b.height)),c=document.createElement('canvas');
+  c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);b.close();
+  return new Promise((ok,no)=>c.toBlob(x=>x?ok(x):no(new Error('imagem')),'image/jpeg',.85));
+}
+const tira=async x=>{await db.doc('fotos/'+x.id).delete();try{await assets?.delete(x.asset)}catch(e){}};
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)go({tab:b.dataset.tab})};
+$('importar').onclick=()=>{if(!assets){$('iErr').textContent='O armazenamento de fotos não está disponível. Recarregue o aplicativo.';return}$('arquivos').click()};
+$('arquivos').onchange=async()=>{
+  const fs=[...$('arquivos').files];$('arquivos').value='';if(!fs.length||busy)return;
+  const predio=st.p,amb=$('impAmb').value;let ok=0,sem=0,ruins=[];$('impMsg').textContent='';
+  for(const [k,file] of fs.entries()){
+    $('impMsg').textContent=`Importando ${k+1} de ${fs.length}…`;let ruim=false;
+    const foi=await run('iErr',$('importar'),async()=>{
+      let g={},jpg;try{g=exif(await file.arrayBuffer());jpg=await reduz(file)}catch(e){ruim=true;return}
+      const {id:asset}=await assets.upload(jpg);
+      const o={id:crypto.randomUUID(),predio,amb,asset,nota:'',tirada:g.tirada||'',lat:g.lat??null,lng:g.lng??null,origem:g.lat!=null?'foto':'',criado:Date.now()+k};
+      await db.doc('fotos/'+o.id).set(strip(o));fotos=put(fotos,o);ok++;if(o.lat==null)sem++;
+    },90000);
+    if(ruim)ruins.push(file.name);if(!foi)break;
+  }
+  $('impMsg').textContent=`${ok} de ${fs.length} foto(s) importada(s).`+(sem?` ${sem} sem localização no arquivo: toque na foto e copie as coordenadas do carimbo.`:'')+(ruins.length?` Não consegui abrir: ${ruins.join(', ')}. Tente em JPG.`:'');
+  lists();
+};
+$('fotos').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;const x=fotos.find(y=>y.id===b.dataset.f);
+  $('fImg').src=blobUrl(x.asset);$('fData').textContent=x.tirada||'Data não informada no arquivo';
+  $('fCoord').value=temGps(x)?co(x):'';$('fOrig').textContent=x.origem==='gps'?'(GPS do celular)':x.origem==='foto'?'(lida da foto)':x.origem==='manual'?'(informada por você)':x.origem==='edificacao'?'(local da edificação)':'(latitude, longitude)';
+  $('fMapa').hidden=!temGps(x);if(temGps(x))$('fMapa').href=mapa(x);
+  opts($('fAmb'),x.amb);$('fNota').value=x.nota||'';go({v:'fform',f:x.id})};
+$('fform').onsubmit=async e=>{e.preventDefault();
+  const old=fotos.find(x=>x.id===st.f),s=$('fCoord').value.trim();if(!old)return;
+  const o={...old,amb:$('fAmb').value,nota:$('fNota').value.trim()};
+  if(!s){o.lat=o.lng=null;o.origem=''}
+  else if(!temGps(old)||s!==co(old)){const m=/^(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)$/.exec(s);
+    if(!m||Math.abs(m[1])>90||Math.abs(m[2])>180){$('fErr').textContent='Use latitude e longitude com ponto, por exemplo -3.119027, -60.021731.';$('fCoord').focus();return}
+    o.lat=+m[1];o.lng=+m[2];o.origem='manual';o.precisao=null}
+  if(await run('fErr',$('fSave'),()=>db.doc('fotos/'+o.id).set(strip(o)))){fotos=put(fotos,o);go({v:'predio'})}
+};
+$('fDel').onclick=async()=>{if(!sure($('fDel'),'Toque de novo para excluir'))return;const x=fotos.find(y=>y.id===st.f);
+  if(x&&await run('fErr',$('fDel'),()=>tira(x))){fotos=fotos.filter(y=>y.id!==x.id);go({v:'predio'})}};
+document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>{if(pode())go({v:st.v==='aform'||st.v==='fform'||(st.v==='pform'&&st.edit)?'predio':'home',edit:false})});
+document.querySelectorAll('[data-home]').forEach(b=>b.onclick=()=>{if(pode())go({v:'home',edit:false})});
+addEventListener('input',()=>{plan();elo();keep()});
+
+let convite=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();convite=e;$('instalar').hidden=false});
+addEventListener('appinstalled',()=>$('instalar').hidden=true);
+$('instalar').onclick=async()=>{if(convite){convite.prompt();await convite.userChoice;convite=null;$('instalar').hidden=true}};
+$('iosDica').hidden=!/iPhone|iPad/.test(navigator.userAgent)||!!navigator.standalone;
+$('copiar').onclick=async()=>{
+  $('copiaMsg').textContent='Preparando cópia…';
+  try{const b=await copia(),d=new Date(),n='asbuilt-'+[d.getFullYear(),d.getMonth()+1,d.getDate()].map(x=>String(x).padStart(2,'0')).join('-')+'.json';
+    const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    $('copiaMsg').textContent='Cópia gerada: '+n+'. Confira nos downloads e guarde também fora do celular.'}
+  catch(e){$('copiaMsg').textContent='Não consegui gerar a cópia.'}};
+$('restaurar').onclick=()=>$('copiaArq').click();
+$('copiaArq').onchange=async()=>{const a=$('copiaArq').files[0];$('copiaArq').value='';if(!a)return;$('copiaMsg').textContent='Restaurando…';
+  try{await restaura(a);$('copiaMsg').textContent='Cópia restaurada.'}catch(e){$('copiaMsg').textContent='Esse arquivo não é uma cópia deste aplicativo.'}};
+async function start(d){
+  if(!d?.st)try{const x=JSON.parse(sessionStorage.getItem('asbuilt'));if(x&&Date.now()-x.t<9e5)d=x}catch(e){}
+  if(d?.st){FORM.forEach((i,k)=>$(i).value=d.vals?.[k]??'');if(d.loc&&$('capCoord').value===co(d.loc))poe(d.loc);go(d.st.v==='fform'||(d.st.v==='pform'&&d.st.edit)?{...d.st,v:'predio'}:d.st)}else go({});
+  const slow=setTimeout(()=>{if(!(gotP&&gotA))$('homeNote').textContent='Ainda abrindo…'},10000);
+  const fail=()=>{clearTimeout(slow);$('homeNote').textContent='Não consegui abrir seus dados. Feche e abra o aplicativo de novo.'};
+  try{
+    db=await window.claude?.use?.('db')??null;if(!db)return fail();
+    const sub=(c,set)=>db.collection(c).onSnapshot(s=>{set(s.docs.map(x=>({...x.data(),id:x.id})));if(gotP&&gotA){clearTimeout(slow);$('novoPredio').disabled=false}lists()},fail);
+    sub('predios',l=>{predios=l;gotP=true});sub('ambientes',l=>{ambs=l;gotA=true});sub('fotos',l=>{fotos=l;if(st.v==='aform'&&!busy)tiras()});
+    assets=await window.claude.use('assets')??null;
+  }catch(e){fail()}
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}
+</script></body></html>
